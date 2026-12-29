@@ -7,44 +7,53 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract source
+      - name: Extract source project
         run: |
           unzip -q ShadowSmoke-source.zip -d .
-          cd ShadowSmoke
-          echo "PROJECT_DIR=$PWD" >> $GITHUB_ENV
+          test -d ShadowSmoke
 
-      - name: Install Java
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
 
-      - name: Install NDK
-        run: sdkmanager "ndk;27.2.12479018"
+      - name: Install Android components
+        run: |
+          sdkmanager "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.2.12479018"
 
-      - name: Install Rust
+      - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
 
-      - name: Build Rust library
+      - name: Build Rust libraries
         working-directory: ShadowSmoke/app/src/main/rust
-        run: cargo ndk -t arm64-v8a -t armeabi-v7a -o ../jniLibs build --release
+        run: |
+          cargo ndk \
+            -t arm64-v8a \
+            -t armeabi-v7a \
+            -o ../jniLibs \
+            build --release
 
-      - name: Install Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build APK
+      - name: Build Android APK
         working-directory: ShadowSmoke
         run: gradle assembleDebug
 
@@ -53,3 +62,4 @@ jobs:
         with:
           name: ShadowSmoke-APK
           path: ShadowSmoke/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
